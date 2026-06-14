@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Evolução Wellness — Check-in Semanal</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --green: #22c55e;
+    --green-light: #dcfce7;
+    --green-dark: #15803d;
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --accent: #0ea5e9;
+    --accent-light: #e0f2fe;
+    --warn: #f59e0b;
+    --warn-light: #fef3c7;
+    --radius: 16px;
+    --shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  header {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+    color: #fff;
+    padding: 2rem 1.5rem 2.5rem;
+    text-align: center;
+  }
+  header .badge {
+    display: inline-block;
+    background: rgba(34,197,94,.2);
+    color: var(--green);
+    border: 1px solid rgba(34,197,94,.3);
+    border-radius: 999px;
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    padding: .25rem .75rem;
+    margin-bottom: 1rem;
+  }
+  header h1 { font-size: 1.75rem; font-weight: 700; margin-bottom: .5rem; }
+  header p { color: #94a3b8; font-size: .95rem; max-width: 500px; margin: 0 auto; }
+
+  .tabs {
+    display: flex;
+    gap: .5rem;
+    justify-content: center;
+    padding: 1.25rem 1rem;
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .tab-btn {
+    padding: .5rem 1.2rem;
+    border-radius: 999px;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-size: .875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .tab-btn.active { background: var(--text); border-color: var(--text); color: #fff; }
+
+  main { max-width: 780px; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+  .section { display: none; }
+  .section.visible { display: block; }
+
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+  .card h2 { font-size: 1.1rem; font-weight: 700; margin-bottom: .25rem; }
+  .card .subtitle { font-size: .85rem; color: var(--muted); margin-bottom: 1.25rem; }
+
+  /* ── Metric ── */
+  .metric { margin-bottom: 2rem; }
+  .metric-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: .35rem; }
+  .metric-title-block { flex: 1; }
+  .metric-label { display: flex; align-items: center; gap: .5rem; font-weight: 700; font-size: 1rem; margin-bottom: .15rem; }
+  .metric-icon { font-size: 1.2rem; }
+  .metric-what { font-size: .8rem; color: var(--muted); line-height: 1.5; max-width: 560px; }
+  .metric-score {
+    font-size: 1.6rem; font-weight: 800; color: var(--green-dark);
+    min-width: 2.5rem; text-align: right; line-height: 1;
+  }
+  .metric-score.low { color: #dc2626; }
+  .metric-score.mid { color: var(--warn); }
+  .metric-score.good { color: var(--green-dark); }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%; height: 7px;
+    border-radius: 4px;
+    background: linear-gradient(to right, var(--green) 0%, var(--green) 50%, var(--border) 50%, var(--border) 100%);
+    outline: none; cursor: pointer; margin: .6rem 0 .3rem;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--green-dark);
+    box-shadow: 0 1px 4px rgba(0,0,0,.2);
+    cursor: pointer;
+    transition: transform .15s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+
+  .score-description {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: .5rem .75rem;
+    font-size: .82rem;
+    color: var(--muted);
+    margin-top: .4rem;
+    min-height: 2.2rem;
+    transition: all .25s;
+    line-height: 1.5;
+  }
+  .score-description.low { border-color: #fca5a5; background: #fff5f5; color: #991b1b; }
+  .score-description.mid { border-color: #fcd34d; background: #fffbeb; color: #92400e; }
+  .score-description.good { border-color: #86efac; background: #f0fdf4; color: #14532d; }
+
+  .scale-labels { display: flex; justify-content: space-between; font-size: .7rem; color: var(--muted); }
+
+  /* ── Inputs ── */
+  .field-row { margin-bottom: 1.25rem; }
+  .field-row label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: .4rem; }
+  .field-row input, .field-row textarea {
+    width: 100%;
+    padding: .65rem .9rem;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    font-size: .92rem;
+    font-family: inherit;
+    outline: none;
+    transition: border-color .2s;
+    resize: vertical;
+  }
+  .field-row input:focus, .field-row textarea:focus { border-color: var(--green); }
+  .field-row .hint { font-size: .75rem; color: var(--muted); margin-top: .3rem; }
+
+  .obs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media(max-width:520px){ .obs-grid { grid-template-columns: 1fr; } }
+
+  /* ── Button ── */
+  .btn {
+    display: inline-flex; align-items: center; gap: .5rem;
+    padding: .75rem 2rem;
+    border-radius: 999px;
+    border: none;
+    font-size: .95rem; font-weight: 700;
+    cursor: pointer; transition: all .2s;
+  }
+  .btn-primary { background: var(--green-dark); color: #fff; }
+  .btn-primary:hover { background: #166534; transform: translateY(-1px); }
+  .btn-secondary { background: var(--border); color: var(--text); }
+  .btn-secondary:hover { background: #cbd5e1; }
+  .btn-danger { background: #fee2e2; color: #dc2626; }
+  .btn-danger:hover { background: #fecaca; }
+  .btn-pdf { background: #1e40af; color: #fff; }
+  .btn-pdf:hover { background: #1e3a8a; transform: translateY(-1px); }
+
+  /* ── Feedback ── */
+  #feedback-section { display: none; }
+  .feedback-card { border-radius: var(--radius); border: 1px solid var(--border); overflow: hidden; margin-bottom: 1rem; }
+  .feedback-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: .9rem 1.25rem; background: var(--card);
+  }
+  .feedback-head .left { display: flex; align-items: center; gap: .65rem; font-weight: 700; }
+  .score-pill {
+    padding: .2rem .7rem; border-radius: 999px;
+    font-size: .78rem; font-weight: 700;
+  }
+  .score-pill.low { background: #fee2e2; color: #dc2626; }
+  .score-pill.mid { background: var(--warn-light); color: #92400e; }
+  .score-pill.good { background: var(--green-light); color: var(--green-dark); }
+  .score-pill.great { background: #d1fae5; color: #064e3b; }
+  .delta { font-size: .78rem; padding: .15rem .55rem; border-radius: 999px; font-weight: 600; }
+  .delta.up { background: var(--green-light); color: var(--green-dark); }
+  .delta.down { background: #fee2e2; color: #dc2626; }
+  .delta.same { background: var(--border); color: var(--muted); }
+  .feedback-body {
+    padding: 1rem 1.25rem; background: #fafafa;
+    border-top: 1px solid var(--border);
+    font-size: .875rem; line-height: 1.65;
+  }
+  .fb-label {
+    font-size: .68rem; font-weight: 700;
+    letter-spacing: .08em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: .3rem; margin-top: .8rem;
+  }
+  .fb-label:first-child { margin-top: 0; }
+  .alert-box {
+    background: #fff7ed; border: 1px solid #fed7aa;
+    border-radius: 8px; padding: .6rem .9rem;
+    color: #9a3412; font-size: .82rem; font-weight: 500;
+    margin-top: .75rem;
+    display: flex; gap: .5rem; align-items: flex-start;
+  }
+
+  /* ── History ── */
+  .history-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+  .history-table th {
+    text-align: left; padding: .5rem .75rem;
+    background: var(--bg); color: var(--muted);
+    font-size: .7rem; text-transform: uppercase;
+    letter-spacing: .05em; border-bottom: 1px solid var(--border);
+  }
+  .history-table td { padding: .55rem .75rem; border-bottom: 1px solid var(--border); }
+  .history-table tr:last-child td { border-bottom: none; }
+  .history-table tr:hover td { background: var(--bg); }
+
+  /* ── Charts ── */
+  .chart-wrap { position: relative; height: 260px; margin-top: 1rem; }
+  .chart-tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .75rem; }
+  .chart-tab-btn {
+    padding: .3rem .8rem; border-radius: 999px;
+    border: 1.5px solid var(--border); background: transparent;
+    color: var(--muted); font-size: .78rem; font-weight: 500;
+    cursor: pointer; transition: all .2s;
+  }
+  .chart-tab-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* ── Summary ── */
+  .summary-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px,1fr)); gap: .75rem; margin-bottom: 1.5rem; }
+  .summary-item { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: .9rem; text-align: center; }
+  .summary-item .s-icon { font-size: 1.4rem; }
+  .summary-item .s-val { font-size: 1.6rem; font-weight: 800; margin: .2rem 0; }
+  .summary-item .s-label { font-size: .7rem; color: var(--muted); font-weight: 500; }
+
+  .empty { text-align: center; padding: 3rem 1rem; color: var(--muted); }
+  .empty .emoji { font-size: 2.5rem; margin-bottom: .75rem; }
+
+  #toast {
+    position: fixed; bottom: 1.5rem; left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: #0f172a; color: #fff;
+    padding: .7rem 1.5rem; border-radius: 999px;
+    font-size: .875rem; font-weight: 600;
+    transition: transform .35s cubic-bezier(.34,1.56,.64,1);
+    z-index: 100; pointer-events: none;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* ══ PRINT / PDF ══ */
+  @media print {
+    header, .tabs, #tab-history, #tab-evolution, .btn, #toast { display: none !important; }
+    #tab-checkin { display: block !important; }
+    #feedback-section { display: block !important; }
+    .card { box-shadow: none; border: 1px solid #ddd; page-break-inside: avoid; }
+    .feedback-card { page-break-inside: avoid; }
+    body { background: white; }
+    main { padding: 0; max-width: 100%; }
+    input[type=range] { display: none; }
+    .metric-score { display: inline; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="badge">🌱 Wellness Tracker</div>
+  <h1>Evolução Semanal</h1>
+  <p>Registre como você está se sentindo essa semana. Sua honestidade é o que torna esse processo poderoso.</p>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="showTab('checkin',this)">📋 Check-in</button>
+  <button class="tab-btn" onclick="showTab('evolution',this)">📈 Evolução</button>
+  <button class="tab-btn" onclick="showTab('history',this)">🗂️ Histórico</button>
+</div>
+
+<main>
+
+<!-- ══════════════ CHECK-IN ══════════════ -->
+<div id="tab-checkin" class="section visible">
+
+  <div class="card">
+    <h2>Sobre você</h2>
+    <p class="subtitle">Essas informações ajudam a personalizar seu acompanhamento.</p>
+    <div class="field-row">
+      <label>Seu nome</label>
+      <input type="text" id="patient-name" placeholder="Ex: João Silva" />
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Avaliação da semana</h2>
+    <p class="subtitle">Para cada indicador, mova o controle até a nota que melhor descreve como você se sentiu <strong>na maioria dos dias</strong> dessa semana. Não pense demais — sua percepção honesta é o que importa.</p>
+    <div id="metrics-form"></div>
+  </div>
+
+  <div class="card">
+    <h2>Observações livres</h2>
+    <p class="subtitle">Esse espaço é seu. Use sem filtro — quanto mais detalhes, melhor o acompanhamento.</p>
+    <div class="obs-grid">
+      <div class="field-row">
+        <label>✅ Pontos positivos da semana</label>
+        <textarea id="obs-positive" rows="4" placeholder="O que funcionou bem? O que você conseguiu manter? Alguma conquista, mesmo que pequena?"></textarea>
+        <span class="hint">Celebrar o que foi bem é tão importante quanto corrigir o que não foi.</span>
+      </div>
+      <div class="field-row">
+        <label>⚠️ Dificuldades e desafios</label>
+        <textarea id="obs-negative" rows="4" placeholder="O que te travou? Situações inesperadas? Algo que você gostaria de ter feito diferente?"></textarea>
+        <span class="hint">Ser honesto sobre as dificuldades é o primeiro passo para superá-las.</span>
+      </div>
+    </div>
+    <div class="field-row" style="margin-bottom:0">
+      <label>💬 Mensagem livre para o Rogério</label>
+      <textarea id="obs-message" rows="3" placeholder="Dúvidas, pedidos, algo que sentiu que precisava compartilhar..."></textarea>
+    </div>
+  </div>
+
+  <div style="display:flex; gap:.75rem; flex-wrap:wrap; margin-bottom:1.5rem;">
+    <button class="btn btn-primary" onclick="submitCheckin()">✅ Salvar check-in</button>
+    <button class="btn btn-pdf" onclick="exportPDF()">📄 Exportar PDF</button>
+  </div>
+
+  <div id="feedback-section">
+    <div class="card" style="border-left:4px solid var(--green);">
+      <h2 id="feedback-title"></h2>
+      <p class="subtitle" id="feedback-subtitle"></p>
+      <div style="margin-top:.5rem; display:flex; gap:.75rem; flex-wrap:wrap;">
+        <button class="btn btn-pdf" onclick="exportPDF()">📄 Exportar resultado em PDF</button>
+      </div>
+    </div>
+    <div id="feedback-cards"></div>
+  </div>
+
+</div>
+
+<!-- ══════════════ EVOLUÇÃO ══════════════ -->
+<div id="tab-evolution" class="section">
+  <div id="evolution-empty" class="empty"><div class="emoji">📊</div><p>Faça pelo menos 2 check-ins para ver sua evolução.</p></div>
+  <div id="evolution-content" style="display:none">
+    <div class="card">
+      <h2>Visão Geral — Última Semana</h2>
+      <p class="subtitle" id="overview-name"></p>
+      <div class="summary-grid" id="summary-grid"></div>
+    </div>
+    <div class="card">
+      <h2>Evolução por Indicador</h2>
+      <p class="subtitle">Selecione o indicador para ver a linha do tempo.</p>
+      <div class="chart-tabs" id="chart-tabs"></div>
+      <div class="chart-wrap"><canvas id="lineChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>Radar da Última Semana</h2>
+      <p class="subtitle">Visão completa de todos os indicadores.</p>
+      <div class="chart-wrap"><canvas id="radarChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ HISTÓRICO ══════════════ -->
+<div id="tab-history" class="section">
+  <div id="history-empty" class="empty"><div class="emoji">🗂️</div><p>Nenhum check-in registrado ainda.</p></div>
+  <div id="history-content" style="display:none">
+    <div class="card" style="padding:0;overflow:hidden;">
+      <table class="history-table" id="history-table"></table>
+    </div>
+    <div style="margin-top:1rem;display:flex;gap:.75rem;">
+      <button class="btn btn-danger" onclick="clearHistory()">🗑️ Limpar histórico</button>
+    </div>
+  </div>
+</div>
+
+</main>
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+//  METRICS DATA
+// ══════════════════════════════════════════════════════════
+const METRICS = [
+  {
+    id: 'sleep', icon: '🌙', label: 'Sono',
+    what: 'Avalie a qualidade do seu sono considerando: facilidade de adormecer, continuidade (quantas vezes acordou), profundidade e como se sentiu ao acordar. Não é só sobre horas — é sobre a sensação que o sono deixou.',
+    scoreDesc: [
+      /* 0 */ 'Não durmo quase nada ou passo a noite em claro. Extremamente esgotado ao acordar — o sono não está cumprindo nenhuma função de recuperação.',
+      /* 1 */ 'Durmo muito pouco e de forma muito interrompida. O cansaço acumulado é pesado e já afeta meu funcionamento durante o dia.',
+      /* 2 */ 'Sono muito ruim: acordo várias vezes, dificuldade intensa para adormecer e raramente sinto que descansou de verdade.',
+      /* 3 */ 'Durmo, mas com muita dificuldade — para adormecer ou para me manter dormindo. Acordo cansado na maioria dos dias.',
+      /* 4 */ 'Sono irregular e insatisfatório: algumas noites um pouco melhores, muitas ruins. O dia costuma começar pesado.',
+      /* 5 */ 'Sono mediano: noites boas e ruins sem padrão claro. Às vezes acordo bem, às vezes cansado. Sem consistência.',
+      /* 6 */ 'Sono razoável: mais noites boas do que ruins, mas ainda há variação. Acordo bem em alguns dias e com cansaço em outros.',
+      /* 7 */ 'Bom sono: na maioria das noites durmo com relativa facilidade e acordo com disposição. Dias ruins são exceção, não regra.',
+      /* 8 */ 'Sono sólido: adormece com facilidade, dorme de forma contínua e acorda com energia na quase totalidade das noites.',
+      /* 9 */ 'Sono de alta qualidade: profundo, reparador e consistente. Acordo disposto e com energia para começar o dia com clareza.',
+      /* 10 */ 'Sono excelente em todos os aspectos: adormeço rápido, durmo profundo, acordo completamente renovado — todos os dias.',
+    ],
+    tips: {
+      low: {
+        title: 'Sono comprometido',
+        why: 'O sono é quando o corpo se reconstrói. É durante ele que hormônios essenciais são produzidos, a memória é consolidada e o sistema imune se fortalece. Nenhuma outra estratégia funciona plenamente sem ele.',
+        action: [
+          'Escolha um horário fixo para dormir e para acordar e tente mantê-lo mesmo nos fins de semana. Consistência é mais importante do que horas totais.',
+          'Nas últimas horas antes de dormir, observe o que está consumindo — conteúdo agitante, luz de tela, discussões. Crie um ritual simples de transição.',
+          'Verifique seu ambiente: claridade, temperatura e ruído afetam diretamente a profundidade do sono.',
+          'Você está seguindo seu plano alimentar nos horários prescritos? Refeições muito próximas da hora de dormir podem prejudicar a qualidade do sono.',
+        ],
+        alert: true,
+      },
+      mid: {
+        title: 'Sono irregular',
+        why: 'Um sono instável impacta diretamente sua energia, humor e capacidade de tomar boas decisões ao longo do dia. A boa notícia: pequenas mudanças de rotina têm efeito rápido.',
+        action: [
+          'Observe o que as noites de bom sono têm em comum — horário, o que fez antes, o que comeu. Repita esses padrões.',
+          'Crie uma rotina de desaceleração: 30-60 minutos antes de dormir, diminua o estímulo (telas, notícias, conversas intensas).',
+          'Tente acordar no mesmo horário todos os dias por 2 semanas. Isso ancora o ritmo circadiano e melhora a qualidade naturalmente.',
+          'Está ingerindo a quantidade de água recomendada ao longo do dia? Desidratação pode fragmentar o sono.',
+        ],
+        alert: false,
+      },
+      good: {
+        title: 'Bom sono',
+        why: 'Seu sono está contribuindo positivamente para sua recuperação e desempenho. É um dos pilares mais importantes do processo — continue cultivando.',
+        action: [
+          'Mantenha a regularidade de horários. A consistência é o que transforma um bom padrão em resultado duradouro.',
+          'Observe se há correlação entre o seu sono e outros indicadores: humor, disposição, performance. Perceber essas conexões desenvolve sua autoconsciência.',
+          'Proteja sua rotina de sono em semanas de estresse ou mudança — é quando ela mais é testada.',
+        ],
+        alert: false,
+      },
+      great: {
+        title: 'Sono de alta qualidade',
+        why: 'Excelente. Seu sono está otimizado e sustentando todo o resto do processo.',
+        action: [
+          'Proteja esses hábitos em situações de maior pressão — viagens, semanas intensas, eventos sociais.',
+          'Você está em um estado onde pode aprender e adaptar com mais facilidade. Bom momento para consolidar novos hábitos.',
+        ],
+        alert: false,
+      },
+    }
+  },
+  {
+    id: 'digestion', icon: '🌿', label: 'Digestão',
+    what: 'Observe o funcionamento do seu intestino ao longo da semana: regularidade (vai ao banheiro com frequência e facilidade?), presença de inchaço ou desconforto após as refeições, qualidade das fezes. Não precisa de detalhes técnicos — sua percepção de conforto digestivo já é um ótimo termômetro.',
+    scoreDesc: [
+      /* 0 */ 'Desconforto intenso e constante. Dores abdominais, inchaço severo ou ausência total de regularidade. O intestino está em colapso.',
+      /* 1 */ 'Funcionamento muito comprometido. Dificuldade extrema no trânsito e desconforto após praticamente todas as refeições.',
+      /* 2 */ 'Digestão muito ruim: inchaço frequente, irregularidade marcante e mal-estar após a maioria das refeições.',
+      /* 3 */ 'Trânsito irregular e desconfortável na maior parte dos dias. Refeições frequentemente seguidas de inchaço ou mal-estar.',
+      /* 4 */ 'Digestão ruim: mais dias com desconforto do que sem. Trânsito ainda longe do ideal, com episódios de inchaço recorrentes.',
+      /* 5 */ 'Digestão mediana: funciona, mas com oscilações frequentes. Alguns dias sem problema, outros com desconforto claro.',
+      /* 6 */ 'Digestão razoável: mais dias confortáveis do que não, mas ainda há variação e episódios de inchaço ou irregularidade.',
+      /* 7 */ 'Boa digestão: trânsito regular na maioria dos dias e pouco desconforto. Pequenas variações ocorrem mas não dominam.',
+      /* 8 */ 'Digestão sólida: funcionamento regular e confortável na quase totalidade dos dias. Refeições bem toleradas.',
+      /* 9 */ 'Digestão muito boa: trânsito consistente, sem desconforto relevante na quase totalidade dos dias. Raras exceções pontuais.',
+      /* 10 */ 'Digestão excelente: trânsito fluido, sem inchaço, sem desconforto. As refeições são plenamente absorvidas todos os dias.',
+    ],
+    tips: {
+      low: {
+        title: 'Digestão comprometida',
+        why: 'O intestino tem impacto direto no humor, na imunidade e na absorção de tudo o que você consome. Quando ele não está bem, os demais indicadores tendem a sofrer junto.',
+        action: [
+          'Preste atenção em como você come, além do que você come: comer rápido, sem mastigar direito, com distração ou sob estresse prejudica muito a digestão.',
+          'Está bebendo água ao longo do dia conforme o orientado? A hidratação é fundamental para o trânsito intestinal.',
+          'Observe se há algum alimento ou momento do dia em que o desconforto aparece com mais frequência e anote para compartilhar com o Rogério.',
+          'Converse com o Rogério sobre esse desconforto — pode ser necessário um ajuste no plano alimentar.',
+        ],
+        alert: true,
+      },
+      mid: {
+        title: 'Digestão em ajuste',
+        why: 'Seu intestino está respondendo, mas ainda com instabilidade. Pequenas mudanças de comportamento podem gerar melhora rápida.',
+        action: [
+          'Crie o hábito de comer sentado, devagar, sem celular ou TV. A digestão começa antes mesmo de engolir.',
+          'Procure variar os alimentos do seu plano — especialmente as fontes de fibra (legumes, verduras). Diversidade alimentar favorece o equilíbrio intestinal.',
+          'Tente manter horários regulares de refeição. O intestino responde bem à previsibilidade.',
+          'Está seguindo as quantidades prescritas no plano? Excessos e déficits podem afetar diretamente o trânsito.',
+        ],
+        alert: false,
+      },
+      good: {
+        title: 'Digestão saudável',
+        why: 'Seu intestino está funcionando bem — isso significa que você está absorvendo os nutrientes do seu plano de forma eficiente.',
+        action: [
+          'Mantenha a variedade alimentar. A diversidade de alimentos é o que sustenta um intestino saudável a longo prazo.',
+          'Observe como sua digestão se comporta em semanas de estresse — é um bom termômetro do estado geral do organismo.',
+        ],
+        alert: false,
+      },
+      great: {
+        title: 'Digestão excelente',
+        why: 'Seu sistema digestivo está operando de forma ótima. Isso tem impacto direto na sua imunidade, disposição e aproveitamento do plano alimentar.',
+        action: [
+          'Continue cultivando os hábitos que chegaram até aqui.',
+          'Em viagens ou situações de mudança de rotina, mantenha ao máximo a regularidade dos horários de refeição.',
+        ],
+        alert: false,
+      },
+    }
+  },
+  {
+    id: 'energy', icon: '⚡', label: 'Disposição e Energia',
+    what: 'Avalie seu nível de energia ao longo do dia: você consegue iniciar as tarefas com vontade? Tem energia consistente ou sente quedas bruscas (especialmente à tarde)? Sente que seu corpo está "disponível" para o dia ou está operando no limite?',
+    scoreDesc: [
+      /* 0 */ 'Energia inexistente. Não consigo realizar tarefas básicas sem esforço enorme. Exaustão total que não passa com descanso.',
+      /* 1 */ 'Energia muito baixa. Cada tarefa parece um peso enorme. Me arrasto durante todo o dia sem conseguir reagir.',
+      /* 2 */ 'Disposição muito comprometida. O cansaço é constante e generalizado — mesmo atividades simples exigem esforço desproporcional.',
+      /* 3 */ 'Energia baixa na maior parte do dia. Consigo funcionar minimamente, mas com muito esforço e quedas intensas e frequentes.',
+      /* 4 */ 'Disposição abaixo do esperado: mais momentos de cansaço do que de energia. As quedas à tarde são pronunciadas e difíceis de reverter.',
+      /* 5 */ 'Energia mediana: há momentos de disposição, mas também quedas claras. Não é consistente — depende muito do dia.',
+      /* 6 */ 'Disposição razoável: mais momentos de energia do que de queda, mas a consistência ainda falta em vários momentos do dia.',
+      /* 7 */ 'Boa energia: consigo conduzir bem o dia na maioria das horas. Eventuais quedas existem mas são passageiras e não me travam.',
+      /* 8 */ 'Energia sólida: disposição consistente ao longo do dia, capaz de responder bem às demandas sem me sentir drenado.',
+      /* 9 */ 'Alta disposição: me sinto ativo, com vontade de agir e presente. A energia sustenta bem o dia inteiro na grande maioria dos dias.',
+      /* 10 */ 'Energia plena e constante. Acordo disposto, mantenho o nível ao longo de todo o dia e ainda tenho vitalidade à noite.',
+    ],
+    tips: {
+      low: {
+        title: 'Energia muito comprometida',
+        why: 'Energia baixa é o corpo pedindo atenção. Pode ter várias origens — e entender qual delas está em jogo é fundamental para o ajuste certo.',
+        action: [
+          'Observe em quais momentos do dia a queda de energia aparece com mais força. Anote para compartilhar com o Rogério.',
+          'Você está dormindo e acordando nos horários regulares? Sono e energia estão diretamente conectados.',
+          'Está hidratado ao longo do dia? Desidratação leve já afeta significativamente a disposição.',
+          'Converse com o Rogério sobre sua energia — isso pode indicar que algum ajuste no plano seria útil nesse momento.',
+        ],
+        alert: true,
+      },
+      mid: {
+        title: 'Energia instável',
+        why: 'Energia irregular geralmente reflete um padrão de hábitos ainda em construção. O corpo está se adaptando — e essa adaptação tem ritmo próprio.',
+        action: [
+          'Tente manter os horários de sono, refeição e movimento o mais consistentes possível. A previsibilidade da rotina é o que estabiliza a energia.',
+          'Observe se há atividades que drenam mais sua energia do que o esperado (reuniões, telas, ambientes muito estimulantes) e planeje pausas.',
+          'Pequenos momentos de movimento ao longo do dia (levantar, alongar, caminhar) ajudam a reativar a disposição.',
+        ],
+        alert: false,
+      },
+      good: {
+        title: 'Boa disposição',
+        why: 'Sua energia está respondendo bem. É sinal de que seu organismo está se adaptando positivamente ao processo.',
+        action: [
+          'Identifique quais hábitos da semana mais contribuíram para essa disposição e intencionalmente os repita.',
+          'Planeje suas tarefas mais exigentes para os momentos de pico de energia — você está começando a conhecer seu próprio ritmo.',
+        ],
+        alert: false,
+      },
+      great: {
+        title: 'Alta disposição',
+        why: 'Você está com energia de alto nível. Isso é o resultado de hábitos funcionando em conjunto.',
+        action: [
+          'Documente mentalmente o que está fazendo certo — esses são seus hábitos âncora.',
+          'Aproveite esse estado de energia para criar ou consolidar um hábito que ainda é difícil para você.',
+        ],
+        alert: false,
+      },
+    }
+  },
+  {
+    id: 'physical', icon: '🏋️', label: 'Performance Física',
+    what: 'Avalie seu rendimento nos treinos e na atividade física em geral: você está conseguindo completar os treinos? Sente progressão, estagnação ou piora? Há dores persistentes, cansaço excessivo após o exercício ou sensação de que o corpo não está respondendo? Considere também como seu corpo se sente fora do treino — recuperação, disposição para se mover.',
+    scoreDesc: [
+      /* 0 */ 'Impossível treinar. Dor intensa, exaustão total ou desânimo completo impedem qualquer atividade física.',
+      /* 1 */ 'Performance muito baixa. Consigo fazer muito pouco e o esforço mínimo já é esgotante. Corpo completamente sem resposta.',
+      /* 2 */ 'Treinos muito comprometidos. Corpo sem resposta, dores frequentes ou ausência quase total de rendimento nas sessões.',
+      /* 3 */ 'Performance ruim: treinos incompletos, cansaço excessivo durante e depois da atividade, sem nenhuma sensação de progressão.',
+      /* 4 */ 'Rendimento abaixo do esperado: consigo treinar, mas o corpo está pesado e a maioria das sessões é muito abaixo do potencial.',
+      /* 5 */ 'Performance regular: consigo completar os treinos, mas sem brilho. Rendimento variável, sem progressão clara entre as sessões.',
+      /* 6 */ 'Performance razoável: treinos funcionais na maioria dos dias, mas ainda abaixo do potencial. Alguma evolução, mas inconstante.',
+      /* 7 */ 'Boa performance: treinos produtivos, com energia para completar as sessões e recuperação satisfatória entre elas.',
+      /* 8 */ 'Performance sólida: treinos consistentes, progressão perceptível, boa recuperação e disposição genuína para o movimento.',
+      /* 9 */ 'Alta performance: treinos excelentes, sensação clara de evolução e corpo respondendo com eficiência e leveza.',
+      /* 10 */ 'Performance máxima: rendimento ótimo em todos os treinos, recuperação rápida e sensação de que o corpo está no seu melhor.',
+    ],
+    tips: {
+      low: {
+        title: 'Performance física comprometida',
+        why: 'Quando a performance cai, o corpo está enviando um sinal. Pode ser recuperação insuficiente, estresse acumulado ou algo no contexto geral que está pesando.',
+        action: [
+          'Você está conseguindo respeitar os dias de descanso previstos? Overtraining é tão limitante quanto falta de treino.',
+          'Observe se os dias de baixa performance coincidem com sono ruim, estresse elevado ou alimentação fora do padrão.',
+          'Não force em dias em que o corpo claramente está pedindo para desacelerar. Ouvir o corpo é uma habilidade importante.',
+          'Converse com o Rogério sobre o que está acontecendo com seus treinos — vale a pena olhar o quadro completo juntos.',
+        ],
+        alert: true,
+      },
+      mid: {
+        title: 'Performance em construção',
+        why: 'Você está treinando, mas ainda abaixo do potencial. Isso é normal em fases de adaptação — o corpo está aprendendo a responder.',
+        action: [
+          'Registre brevemente como foi cada treino (energia antes, disposição durante, recuperação depois). Esse registro vai revelar padrões.',
+          'Foque em presença e consistência mais do que em intensidade. Aparecer nos treinos com regularidade já é uma vitória.',
+          'Cuide da recuperação tanto quanto do esforço: sono, hidratação e pausas entre sessões são parte do treino.',
+        ],
+        alert: false,
+      },
+      good: {
+        title: 'Boa performance',
+        why: 'Seus treinos estão sendo produtivos. O corpo está respondendo e se adaptando.',
+        action: [
+          'Comece a registrar pequenos indicadores de progresso: mais repetições, mais tempo, mais facilidade em algo que antes era difícil.',
+          'Valorize esses progressos — eles são a prova concreta de que o processo está funcionando.',
+        ],
+        alert: false,
+      },
+      great: {
+        title: 'Alta performance',
+        why: 'Você está performando em um nível elevado. Seus hábitos estão sustentando esse resultado.',
+        action: [
+          'Continue desafiando seus limites de forma progressiva e inteligente.',
+          'Compartilhe suas conquistas com o Rogério — esse é exatamente o momento de ajustar estímulos e objetivos para o próximo nível.',
+        ],
+        alert: false,
+      },
+    }
+  },
+  {
+    id: 'mental', icon: '🧠', label: 'Performance Mental',
+    what: 'Avalie sua capacidade de foco, clareza e produtividade ao longo da semana. Você consegue se concentrar nas tarefas? Tem "névoa mental" (pensamento lento, esquecimentos, dificuldade de decidir)? Sente que sua mente está afiada ou pesada? Considere trabalho, estudos e situações do cotidiano que exigem clareza.',
+    scoreDesc: [
+      /* 0 */ 'Mente completamente travada. Não consigo focar em nada, pensamentos confusos e incapacidade de tomar qualquer decisão.',
+      /* 1 */ 'Clareza mental muito baixa. Névoa intensa, esquecimentos frequentes e extrema dificuldade de concentração em qualquer tarefa.',
+      /* 2 */ 'Foco muito comprometido. Qualquer tarefa que exige concentração é um esforço enorme e raramente consigo concluí-la.',
+      /* 3 */ 'Desempenho mental ruim: distração constante, baixa retenção de informação e muita dificuldade para pensar com clareza.',
+      /* 4 */ 'Foco instável e abaixo do esperado. Consigo fazer tarefas simples, mas tudo que exige atenção prolongada fica pela metade.',
+      /* 5 */ 'Performance mental mediana: alguns momentos de foco bom, muitos de dispersão. Produtividade irregular ao longo dos dias.',
+      /* 6 */ 'Desempenho razoável: mais momentos de clareza do que de confusão, mas ainda com oscilações relevantes ao longo do dia.',
+      /* 7 */ 'Bom foco: consigo me concentrar na maioria das tarefas e entregar bem. Distrações existem, mas não dominam meu dia.',
+      /* 8 */ 'Clareza mental consistente: foco firme, decisões tomadas com segurança e mente presente na maior parte do tempo.',
+      /* 9 */ 'Mente afiada: clareza, produtividade e foco em nível alto. Raramente perco o fio ou sinto névoa mental ao longo da semana.',
+      /* 10 */ 'Clareza e foco plenos. Estou no meu melhor cognitivo: presente, produtivo, criativo e decisivo em tudo que faço.',
+    ],
+    tips: {
+      low: {
+        title: 'Clareza mental comprometida',
+        why: 'A mente funciona a partir do corpo. Quando sono, alimentação ou estresse estão desregulados, o impacto cognitivo é imediato. Nada disso é fraqueza — é fisiologia.',
+        action: [
+          'Observe se a névoa mental aparece em momentos específicos do dia ou é constante. Esse padrão ajuda a identificar a causa.',
+          'Reduza o excesso de estímulos ao longo do dia — notificações, redes sociais, conversas simultâneas. Atenção dividida gera exaustão mental rápida.',
+          'Você está dormindo bem? Sono e clareza mental são diretamente proporcionais.',
+          'Converse com o Rogério — quando a mente não está bem, vale revisar o quadro geral do que está acontecendo com o corpo.',
+        ],
+        alert: true,
+      },
+      mid: {
+        title: 'Foco em desenvolvimento',
+        why: 'Sua mente oscila, mas tem momentos bons. Isso significa que o recurso está lá — é uma questão de criar condições para ele aparecer com mais frequência.',
+        action: [
+          'Experimente fazer a tarefa mais importante do dia logo pela manhã, antes de abrir qualquer rede social ou e-mail.',
+          'Reduza o multitasking. Fazer uma coisa por vez com atenção total é muito mais produtivo do que tentar fazer tudo ao mesmo tempo.',
+          'Leitura regular (mesmo que 15 minutos por dia) é um exercício de atenção sustentada. É como academia para o foco.',
+        ],
+        alert: false,
+      },
+      good: {
+        title: 'Boa clareza mental',
+        why: 'Sua mente está funcionando bem. Você está conseguindo pensar com clareza e ser produtivo.',
+        action: [
+          'Identifique os horários e condições em que seu foco é melhor e proteja esses momentos para as tarefas mais importantes.',
+          'Continue investindo em leitura, conversas de qualidade e desafios intelectuais — eles sustentam esse nível.',
+        ],
+        alert: false,
+      },
+      great: {
+        title: 'Alta performance mental',
+        why: 'Clareza e foco em nível alto. Seu corpo e sua mente estão alinhados.',
+        action: [
+          'Nesse estado, você aprende mais rápido e toma decisões melhores. Bom momento para avançar em algo que exige mais de você.',
+          'Documente o que está fazendo de diferente nessa semana — esses são seus hábitos de alta performance.',
+        ],
+        alert: false,
+      },
+    }
+  },
+  {
+    id: 'mood', icon: '😊', label: 'Humor',
+    what: 'Avalie seu estado emocional geral ao longo da semana: você se sentiu estável, positivo, irritado, ansioso, apático? Não estamos buscando euforia — mas sim equilíbrio. Considere como reagiu a situações cotidianas e como se sentiu na maior parte dos dias.',
+    scoreDesc: [
+      /* 0 */ 'Humor muito baixo: tristeza intensa, apatia profunda ou irritabilidade extrema. Extremamente difícil encontrar qualquer leveza.',
+      /* 1 */ 'Humor muito comprometido: emoções negativas intensas dominam a quase totalidade dos dias. Motivação praticamente inexistente.',
+      /* 2 */ 'Humor ruim na maior parte do tempo: muita instabilidade emocional, irritação frequente ou desânimo generalizado.',
+      /* 3 */ 'Humor predominantemente negativo: mais dias pesados do que leves, reatividade emocional alta e pouca sensação de alegria.',
+      /* 4 */ 'Humor abaixo do esperado: mais dias difíceis do que bons, com oscilações frequentes e sensação de que tudo pesa.',
+      /* 5 */ 'Humor variável: equilíbrio instável entre dias bons e ruins, sem predominância clara de um ou outro ao longo da semana.',
+      /* 6 */ 'Humor razoável: mais dias positivos do que negativos, mas ainda com instabilidade emocional relevante em alguns momentos.',
+      /* 7 */ 'Bom humor: estável na maior parte da semana. Consigo lidar bem com adversidades e há momentos de genuína leveza.',
+      /* 8 */ 'Humor sólido: predominantemente positivo, com boa estabilidade emocional. Situações difíceis não me desequilibram com facilidade.',
+      /* 9 */ 'Humor muito bom: me sinto leve, positivo e estável na grande maioria dos dias. Alegria genuína presente com consistência.',
+      /* 10 */ 'Humor excelente: leveza, equilíbrio e positividade consistentes todos os dias. Enfrento desafios sem que me desequilibrem.',
+    ],
+    tips: {
+      low: {
+        title: 'Humor comprometido',
+        why: 'Humor e corpo são inseparáveis. Sono ruim, sedentarismo, isolamento e padrões alimentares irregulares afetam diretamente o estado emocional — e o caminho inverso também é verdadeiro.',
+        action: [
+          'Observe o que aconteceu nessa semana que pode ter pesado emocionalmente. Eventos de vida têm impacto real — não minimize.',
+          'Pequenos momentos de prazer intencional importam: um banho tranquilo, uma música favorita, um contato com alguém que você gosta.',
+          'Movimento corporal, mesmo leve, tem impacto comprovado no humor. Uma caminhada curta já faz diferença.',
+          'Converse com o Rogério — humor persistentemente baixo merece atenção e pode influenciar todo o processo.',
+        ],
+        alert: true,
+      },
+      mid: {
+        title: 'Humor oscilante',
+        why: 'Você tem momentos bons, mas a instabilidade emocional ainda é frequente. Construir rotinas que gerem previsibilidade e pequenas vitórias ajuda muito nesse momento.',
+        action: [
+          'Ao fim do dia, registre uma coisa pequena que foi positiva. Esse hábito treina o cérebro para notar o que funciona, não só o que falhou.',
+          'Proteja tempo para atividades que te façam bem — não como recompensa, mas como parte do plano.',
+          'Reduza consumo de notícias e redes sociais se perceber que isso amplifica o humor negativo.',
+        ],
+        alert: false,
+      },
+      good: {
+        title: 'Bom humor',
+        why: 'Você está em um estado emocional positivo e estável. Isso amplifica sua capacidade de manter hábitos e lidar com desafios.',
+        action: [
+          'Identifique o que contribuiu para esse humor positivo e intencionalmente repita essas condições.',
+          'Invista em conexões sociais — relações de qualidade sustentam o bem-estar emocional a longo prazo.',
+        ],
+        alert: false,
+      },
+      great: {
+        title: 'Humor excelente',
+        why: 'Estado emocional elevado. Você está em um ciclo positivo — hábitos bons sustentam bom humor, bom humor facilita hábitos bons.',
+        action: [
+          'Aproveite esse estado para avançar em algo que estava evitando ou procrastinando.',
+          'Cultive e proteja as condições que chegaram até aqui.',
+        ],
+        alert: false,
+      },
+    }
+  },
+  {
+    id: 'diet', icon: '🍽️', label: 'Consistência Alimentar',
+    what: 'Avalie com honestidade o quanto você seguiu seu plano alimentar nessa semana. Não estamos buscando perfeição — mas sim padrão. Lembre-se: uma refeição fora do plano não define a semana. O que define é o conjunto.',
+    scoreDesc: [
+      /* 0 */ 'Não segui o plano em praticamente nenhum momento da semana. As escolhas alimentares foram completamente aleatórias.',
+      /* 1 */ 'Segui muito pouco. Raros momentos de alinhamento com o plano, a maioria dos dias foi fora do combinado.',
+      /* 2 */ 'Consistência muito baixa: poucos dias ou refeições dentro do plano. A semana foi predominantemente fora do combinado.',
+      /* 3 */ 'Segui em alguns momentos, mas a maioria das refeições ou dias saíram do plano. Ainda difícil manter o padrão.',
+      /* 4 */ 'Abaixo do esperado: algumas refeições boas, mas com saídas frequentes do plano ao longo da semana.',
+      /* 5 */ 'Consistência mediana: metade dentro e metade fora do plano. Dias bons e dias que não funcionaram, sem padrão claro.',
+      /* 6 */ 'Razoável: mais refeições dentro do plano do que fora, mas ainda com saídas relevantes em vários momentos.',
+      /* 7 */ 'Boa consistência: a maior parte da semana foi dentro do plano, com algumas saídas pontuais que não comprometeram o conjunto.',
+      /* 8 */ 'Consistência sólida: poucas saídas do plano, a grande maioria das refeições foi alinhada com o que foi combinado.',
+      /* 9 */ 'Muito consistente: segui o plano em quase todos os momentos da semana. Raras exceções e retomei rápido.',
+      /* 10 */ 'Consistência plena: segui o plano em todas as refeições da semana com intenção e presença.',
+    ],
+    tips: {
+      low: {
+        title: 'Consistência muito baixa',
+        why: 'Sair do plano com frequência não é necessariamente fraqueza — quase sempre é sinal de que algo no contexto (estresse, rotina, fome emocional, falta de preparo) está dificultando as escolhas. Entender o "porquê" é mais útil do que se culpar.',
+        action: [
+          'Reflita: o que aconteceu nessa semana que tornou tão difícil seguir o plano? Situações específicas, emoções, imprevistos?',
+          'Antes de culpar a força de vontade, observe o ambiente: o que estava disponível para comer? O que você tinha preparado?',
+          'Tente identificar o "gatilho" das saídas mais frequentes — é fome real, tédio, estresse, contexto social?',
+          'Converse com o Rogério sobre o que aconteceu. Sem julgamento — informação é o que move o ajuste.',
+        ],
+        alert: true,
+      },
+      mid: {
+        title: 'Consistência em construção',
+        why: 'Você está seguindo parcialmente — e isso já é um ponto de partida. A consistência é uma habilidade que se desenvolve, não um estado que se liga ou desliga.',
+        action: [
+          'Identifique os momentos em que conseguiu seguir o plano: o que foi diferente nesses momentos? Replique essas condições.',
+          'Planeje a semana com antecedência mínima: saber o que vai comer amanhã já reduz muito as decisões impulsivas.',
+          'Foque em uma refeição por vez. Não é sobre ter uma semana perfeita — é sobre fazer a próxima refeição uma boa escolha.',
+        ],
+        alert: false,
+      },
+      good: {
+        title: 'Boa consistência',
+        why: 'Você está seguindo o plano na maior parte do tempo — isso é o que gera resultado. Saídas pontuais dentro de uma semana consistente não comprometem nada.',
+        action: [
+          'Valorize essa consistência. Ela é mais difícil de construir do que parece — e você está conseguindo.',
+          'Observe o que as saídas do plano têm em comum: contexto social, horário, emoção? Isso revela onde ainda há espaço para crescer.',
+        ],
+        alert: false,
+      },
+      great: {
+        title: 'Alta consistência',
+        why: 'Você está num padrão de consistência que gera resultado real. O plano está se tornando rotina, não esforço.',
+        action: [
+          'Continue cultivando a consistência — ela é o que transforma resultado temporário em mudança permanente.',
+          'Agora que o padrão está sólido, você pode começar a construir flexibilidade intencional sem perder o rumo.',
+        ],
+        alert: false,
+      },
+    }
+  },
+  {
+    id: 'emotional', icon: '💭', label: 'Fome Emocional',
+    what: 'Observe se ao longo da semana você usou comida para aliviar tensão, estresse, tédio, tristeza ou ansiedade — mesmo sem fome física real. Não estamos julgando esse comportamento: ele é humano e muito comum. Estamos apenas tornando-o visível. Quanto mais consciente você for sobre isso, mais escolha você terá.',
+    scoreDesc: [
+      /* 0 */ 'Comi compulsivamente quase todos os dias para lidar com emoções. A comida foi o principal recurso para qualquer desconforto.',
+      /* 1 */ 'Fome emocional muito intensa e frequente. Difícil distinguir fome real de vontade emocional na maioria dos momentos.',
+      /* 2 */ 'Recorri à comida por emoção com muita frequência, mesmo percebendo que não era fome física.',
+      /* 3 */ 'Vários episódios de fome emocional na semana. Tenho consciência de alguns, mas é difícil interromper o padrão.',
+      /* 4 */ 'Alguns episódios relevantes de comer por emoção, acima do que gostaria. Percebo, mas ainda não consigo redirecionar.',
+      /* 5 */ 'Fome emocional presente, mas não dominante. Alguns momentos de comer por emoção, outros de escolha mais consciente.',
+      /* 6 */ 'Percebo a fome emocional quando aparece na maioria das vezes. Às vezes ainda cedo a ela, mas a consciência está crescendo.',
+      /* 7 */ 'Boa consciência: identifico a fome emocional com frequência e consigo, na maioria das vezes, fazer uma pausa antes de agir.',
+      /* 8 */ 'Raramente cedo à fome emocional. Quando aparece, tenho recursos além da comida para lidar com o que estou sentindo.',
+      /* 9 */ 'Fome emocional muito reduzida. Reconheço o gatilho com clareza e raramente uso comida como resposta a emoções.',
+      /* 10 */ 'Plena consciência e liberdade: a comida é nutrição e prazer, não gerenciamento emocional. Tenho outros recursos para as emoções.',
+    ],
+    tips: {
+      low: {
+        title: 'Fome emocional intensa',
+        why: 'Usar comida para regular emoções é um dos comportamentos mais humanos que existem — o cérebro aprende essa associação desde cedo e ela é real, poderosa e não é fraqueza. Mas quando ela é o único recurso disponível, tende a sabotar outros processos.',
+        action: [
+          'Antes de qualquer julgamento, observe: quais emoções ou situações disparam mais a vontade de comer? Estresse, solidão, cansaço, tédio?',
+          'Não tente eliminar o comportamento de uma vez. Comece por criar um segundo antes da ação: perceba, respire, pergunte "estou com fome ou com algo?"',
+          'Pense em uma atividade alternativa — qualquer uma — que você possa fazer quando sentir o impulso. Não precisa ser perfeita, só diferente.',
+          'Converse com o Rogério sobre isso. Fome emocional frequente merece atenção dentro do processo.',
+        ],
+        alert: true,
+      },
+      mid: {
+        title: 'Consciência em desenvolvimento',
+        why: 'Você já percebe a fome emocional — e isso é mais do que a maioria das pessoas faz. A consciência precede a mudança. Você está no meio do processo.',
+        action: [
+          'Comece a nomear a emoção antes de abrir a geladeira: "Estou sentindo ___". Nomear reduz a intensidade do impulso.',
+          'Observe se há padrões de horário ou situação: fim do dia, depois de reuniões difíceis, quando está sozinho. Padrões são previsíveis e previsíveis são treináveis.',
+          'Crie uma lista de 3 coisas pequenas que te fazem bem além de comer. Não para substituir — mas para ampliar seu repertório.',
+        ],
+        alert: false,
+      },
+      good: {
+        title: 'Boa consciência emocional',
+        why: 'Você está conseguindo identificar e gerenciar a fome emocional na maior parte do tempo. Isso é liberdade real — a capacidade de escolher em vez de reagir.',
+        action: [
+          'Celebre essa consciência. Ela foi construída — não veio pronta.',
+          'Continue expandindo seu repertório de respostas emocionais além da comida. Quanto mais opções, mais liberdade.',
+        ],
+        alert: false,
+      },
+      great: {
+        title: 'Alta liberdade alimentar',
+        why: 'Você desenvolveu uma relação madura com a comida. Ela tem seu lugar — prazer, nutrição, cultura — sem precisar carregar o peso de ser reguladora emocional.',
+        action: [
+          'Mantenha a auto-observação. Períodos de estresse intenso podem reativar padrões antigos — e tudo bem, desde que você perceba.',
+          'Sua trajetória aqui pode inspirar outras pessoas ao seu redor que lutam com isso.',
+        ],
+        alert: false,
+      },
+    }
+  },
+  {
+    id: 'selfesteem', icon: '⭐', label: 'Autoestima por Merecimento',
+    what: 'Esse indicador não é sobre como você se vê no espelho. É sobre o orgulho interno que vem do esforço — a sensação de que você está honrando um compromisso consigo mesmo. Não precisa ter resultado estético para ter merecimento. Pergunte a si: "Eu me esforcei nessa semana? Eu apareci?" Essa presença já é valiosa.',
+    scoreDesc: [
+      /* 0 */ 'Nenhum senso de merecimento. Me sinto derrotado, sem orgulho nenhum de mim mesmo nessa semana.',
+      /* 1 */ 'Autoestima muito baixa: difícil encontrar qualquer razão para me orgulhar. Me sinto aquém de quem quero ser.',
+      /* 2 */ 'Pouco orgulho interno. A semana foi pesada e não sinto que me esforcei da forma que gostaria.',
+      /* 3 */ 'Alguma tentativa, mas o sentimento de insuficiência predominou. Difícil reconhecer o que foi feito de bom.',
+      /* 4 */ 'Autoestima abaixo do que gostaria: fiz alguma coisa, mas o foco ficou no que não consegui. Pouco reconhecimento próprio.',
+      /* 5 */ 'Equilíbrio instável: momentos de orgulho alternados com autocrítica. Reconheço alguns esforços, mas duvido de outros.',
+      /* 6 */ 'Começo a me reconhecer mais do que me criticar. Há orgulho em algumas conquistas, mesmo que pequenas.',
+      /* 7 */ 'Bom senso de merecimento: me sinto bem com o esforço que coloquei nessa semana. Reconheço o progresso, mesmo que discreto.',
+      /* 8 */ 'Autoestima sólida: me orgulho genuinamente do que construí nessa semana. O esforço está sendo honrado internamente.',
+      /* 9 */ 'Forte senso de merecimento: sinto que apareci para mim mesmo nessa semana. Orgulho real, não performático.',
+      /* 10 */ 'Autoestima plena por esforço: me sinto completamente alinhado com quem estou escolhendo ser. Orgulho profundo e tranquilo.',
+    ],
+    tips: {
+      low: {
+        title: 'Autoestima por esforço comprometida',
+        why: 'A autocrítica excessiva é um dos maiores sabotadores do processo. Quando não nos reconhecemos no esforço, perdemos o combustível emocional para continuar. O problema não é falta de vontade — é uma narrativa interna que só enxerga o que faltou.',
+        action: [
+          'Faça um exercício simples: liste 3 coisas que você fez nessa semana que foram positivas, por menores que pareçam. Elas existem.',
+          'Observe a voz interna: ela seria tão dura com alguém que você ama? Se não, por que com você mesmo?',
+          'Foque no verbo "aparecer": você apareceu para o processo essa semana? Sim? Então há merecimento.',
+          'Converse com o Rogério — autoestima persistentemente baixa tem impacto direto em todo o processo.',
+        ],
+        alert: true,
+      },
+      mid: {
+        title: 'Merecimento em construção',
+        why: 'Você está começando a se reconhecer — e isso é um músculo que precisa ser treinado tanto quanto qualquer outro. O orgulho interno não aparece sozinho: ele é convocado pela atenção que damos ao que fizemos.',
+        action: [
+          'Ao fim de cada dia, anote mentalmente (ou no papel) uma coisa que você fez bem. Mesmo que pequena. Especialmente se pequena.',
+          'Substitua "eu deveria ter feito mais" por "eu fiz ___, e isso importa". A semântica muda o estado interno.',
+          'Lembre-se: resultado estético é lento. Esforço é imediato. Reconheça o que é reconhecível agora.',
+        ],
+        alert: false,
+      },
+      good: {
+        title: 'Bom senso de merecimento',
+        why: 'Você está desenvolvendo a capacidade de se reconhecer no processo — não apenas no resultado. Isso é uma das habilidades mais importantes para sustentabilidade a longo prazo.',
+        action: [
+          'Continue cultivando o hábito de se reconhecer. Não como arrogância — como justiça consigo mesmo.',
+          'Compartilhe suas conquistas com alguém de confiança. Verbalizá-las fortalece o senso de merecimento.',
+        ],
+        alert: false,
+      },
+      great: {
+        title: 'Alto senso de merecimento',
+        why: 'Você aprendeu a se orgulhar do esforço, independentemente do resultado imediato. Essa é a base de uma motivação sustentável — que não precisa de aprovação externa para continuar.',
+        action: [
+          'Esse senso de merecimento vai sustentar você nos momentos difíceis. Cuide dele.',
+          'Você está desenvolvendo uma identidade baseada em quem você escolhe ser — não no que a balança diz.',
+        ],
+        alert: false,
+      },
+    }
+  },
+  {
+    id: 'adapt', icon: '🔄', label: 'Adaptabilidade',
+    what: 'Avalie sua capacidade de manter o rumo quando a vida não segue o planejado: você conseguiu fazer boas escolhas mesmo em dias corridos, viagens, eventos sociais ou imprevistos? Quando saiu do plano, conseguiu retomar com facilidade? Ou qualquer desvio virou pretexto para desistir do dia inteiro?',
+    scoreDesc: [
+      /* 0 */ 'Qualquer imprevisto me desestrutura completamente. Funciono apenas em condições ideais — qualquer desvio é abandono total.',
+      /* 1 */ 'Flexibilidade muito baixa. Mudanças mínimas na rotina já resultam em abandono de todos os hábitos por dias.',
+      /* 2 */ 'Adaptabilidade muito comprometida: imprevistos frequentemente resultam em desistência total por longos períodos.',
+      /* 3 */ 'Rigidez alta: lido muito mal com mudanças. Imprevistos costumam virar pretexto para abandonar o plano por vários dias.',
+      /* 4 */ 'Baixa flexibilidade: consigo me adaptar raramente. A maioria dos imprevistos ainda resulta em saída completa dos hábitos.',
+      /* 5 */ 'Adaptabilidade em desenvolvimento: às vezes consigo me ajustar, às vezes não. Ainda dependo de condições próximas do ideal.',
+      /* 6 */ 'Flexibilidade razoável: consigo me adaptar em alguns imprevistos, mas outros ainda me desestrutunam. A retomada existe, mas pode demorar.',
+      /* 7 */ 'Boa adaptabilidade: na maioria dos imprevistos encontro alternativas. Quando saio do plano, retomo com relativa rapidez.',
+      /* 8 */ 'Adaptabilidade sólida: imprevistos não me desestrutunam com facilidade. Tenho planos alternativos e retomo sem culpa.',
+      /* 9 */ 'Alta resiliência: lido bem com mudanças de rotina e raramente perco o fio dos hábitos por mais de um dia.',
+      /* 10 */ 'Adaptabilidade plena: imprevistos são parte da vida e me ajusto com naturalidade. Meus hábitos são identidade, não regras.',
+    ],
+    tips: {
+      low: {
+        title: 'Rigidez alta',
+        why: 'A busca pela perfeição é um dos maiores inimigos da consistência. Nenhum processo de mudança real acontece em condições sempre perfeitas.',
+        action: [
+          'Pratique a regra do "próximo momento": se algo saiu do plano, o foco vai para a próxima escolha — não para o que já passou.',
+          'Comece a reconhecer que 80% de consistência ao longo de semanas é infinitamente superior a 100% por 3 dias seguido de abandono.',
+          'Pense em uma situação recorrente que te tira do plano. Como você poderia se preparar minimamente para ela da próxima vez?',
+          'Converse com o Rogério — entender quais situações te desestabilizam mais pode ajudar a criar estratégias específicas.',
+        ],
+        alert: true,
+      },
+      mid: {
+        title: 'Flexibilidade em construção',
+        why: 'Você está desenvolvendo a capacidade de se ajustar. Isso é uma habilidade — e como toda habilidade, melhora com prática.',
+        action: [
+          'Antecipe a semana: quais situações podem surgir que tornam as escolhas mais difíceis? Pense em um plano B simples para cada uma.',
+          'Quando sair do plano, observe sem julgamento: o que aconteceu? O que seria diferente da próxima vez? Reflexão sem culpa é aprendizado.',
+          'Celebre quando retomar rápido após um desvio — isso é adaptabilidade, e merece ser reconhecido.',
+        ],
+        alert: false,
+      },
+      good: {
+        title: 'Boa adaptabilidade',
+        why: 'Você está desenvolvendo resiliência real — a capacidade de continuar mesmo quando as condições não são ideais.',
+        action: [
+          'Continue expandindo seu repertório de escolhas: quanto mais alternativas você conhece, mais fácil adaptar em qualquer contexto.',
+          'Compartilhe internamente o que funcionou — você está construindo experiência que vai sustentar os resultados a longo prazo.',
+        ],
+        alert: false,
+      },
+      great: {
+        title: 'Alta resiliência',
+        why: 'Você transformou hábitos em identidade. Não é mais uma questão de força de vontade — é quem você está se tornando.',
+        action: [
+          'Esse nível de adaptabilidade é o que sustenta resultados por anos, não meses.',
+          'Você tem muito a ensinar às pessoas ao seu redor — inclusive pelo exemplo silencioso.',
+        ],
+        alert: false,
+      },
+    }
+  },
+  {
+    id: 'cycles', icon: '🌊', label: 'Consciência de Ciclos',
+    what: 'Avalie sua capacidade de entender que a vida tem altos e baixos — e que isso faz parte do processo, não é falha dele. Comer um doce, pular um treino, ter uma semana difícil não é o fim. É um ciclo. Quanto mais você entende isso, menos energia gasta em culpa e mais investe em recomeço. Pergunte a si: "Quando algo saiu do plano, eu catastrofizei ou entendi como parte do processo?"',
+    scoreDesc: [
+      /* 0 */ 'Qualquer desvio vira catástrofe total. Um doce é "arruinei tudo". Um treino pulado é "fracassei". Tudo ou nada, sem meio termo.',
+      /* 1 */ 'Muito difícil aceitar imperfeições. Qualquer saída do plano gera culpa intensa e pensamento de desistência.',
+      /* 2 */ 'Consciência muito baixa dos ciclos: erro = fracasso. Ainda vejo o processo como linear e sem espaço para variação.',
+      /* 3 */ 'Começo a perceber intelectualmente que ciclos existem, mas emocionalmente ainda reajo como se qualquer desvio fosse grave.',
+      /* 4 */ 'Entendo o conceito de ciclos, mas na prática ainda me puño muito quando algo sai do plano. A teoria e o sentimento ainda divergem.',
+      /* 5 */ 'Consciência mediana: às vezes consigo relativizar os desvios, às vezes catastrofizo. Depende do dia e do que aconteceu.',
+      /* 6 */ 'Começo a me recuperar mais rápido após desvios. A culpa ainda aparece, mas já não me prende por tanto tempo.',
+      /* 7 */ 'Boa consciência de ciclos: entendo que imperfeições são parte do processo e consigo retomar sem fazer drama na maioria das vezes.',
+      /* 8 */ 'Sólida visão de processo: desvios não me desestrutunam. Entendo que a semana é feita de um conjunto, não de momentos isolados.',
+      /* 9 */ 'Alta consciência: encaro os ciclos com naturalidade. Um dia difícil é informação, não julgamento. Retomo com leveza.',
+      /* 10 */ 'Plena compreensão de que evolução não é linear. Vivo o processo com maturidade, sem precisar de perfeição para seguir em frente.',
+    ],
+    tips: {
+      low: {
+        title: 'Visão rígida de processo',
+        why: 'O pensamento "tudo ou nada" é um dos maiores obstáculos à mudança real. Ele transforma qualquer imperfeição em fracasso total — e isso gasta uma energia enorme que poderia ir para o recomeço. Nenhuma trajetória de transformação é linear.',
+        action: [
+          'Quando sentir que "arruinou tudo", pare e pergunte: "Arruinei uma refeição ou arruinei o processo?" São coisas completamente diferentes.',
+          'Observe: você exigiria perfeição total de um amigo no mesmo processo? Se não, por que de você mesmo?',
+          'Comece a reconhecer recomeços rápidos como conquistas. Retomar em 1 hora é melhor do que retomar em 1 semana — e ambos são válidos.',
+          'Converse com o Rogério sobre esse padrão. Perfeccionismo nesse contexto merece atenção.',
+        ],
+        alert: true,
+      },
+      mid: {
+        title: 'Consciência em desenvolvimento',
+        why: 'Você está começando a entender que o processo tem ondas — e isso é muito mais maduro do que a visão de "dieta perfeita ou nada". Ainda há rigidez, mas a consciência está crescendo.',
+        action: [
+          'Pratique a frase: "Isso foi um ciclo, não um fracasso." Repita até ela começar a soar verdadeira.',
+          'Escreva sobre um momento em que você saiu do plano e retomou. Que sensação teve depois? Isso é resiliência real.',
+          'Lembre-se: a consistência é medida em meses, não em dias. Um dia ruim em 30 é irrelevante estatisticamente.',
+        ],
+        alert: false,
+      },
+      good: {
+        title: 'Boa visão de processo',
+        why: 'Você está desenvolvendo uma relação madura com a imperfeição — e isso vai sustentar seus resultados muito além de qualquer fase de motivação alta.',
+        action: [
+          'Continue reforçando essa visão. Nos próximos desvios, observe como você reage: está mais rápido para retomar?',
+          'Compartilhe essa perspectiva com pessoas ao seu redor que estão no início do processo. Ensinar solidifica.',
+        ],
+        alert: false,
+      },
+      great: {
+        title: 'Consciência de ciclos consolidada',
+        why: 'Você compreende que evolução não é uma linha reta — é uma espiral. Cada ciclo, mesmo os difíceis, te traz de volta a um ponto um pouco mais alto do que antes.',
+        action: [
+          'Essa maturidade de processo é rara e valiosa. Ela vai te acompanhar em qualquer objetivo, não só no wellness.',
+          'Você está construindo não apenas saúde, mas uma filosofia de vida que enxerga crescimento onde outros veem fracasso.',
+        ],
+        alert: false,
+      },
+    }
+  },
+];
+
+const STORAGE_KEY = 'wellness_checkin_v2';
+function getHistory() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch { return []; } }
+function saveHistory(h) { localStorage.setItem(STORAGE_KEY, JSON.stringify(h)); }
+
+// ══════════════════════════════════════════════════════════
+//  SCORE DESCRIPTION
+// ══════════════════════════════════════════════════════════
+function getScoreDesc(metric, v) {
+  v = parseInt(v);
+  return metric.scoreDesc[v] || '';
+}
+function getTier(v) {
+  v = parseInt(v);
+  if (v <= 3) return 'low';
+  if (v <= 5) return 'mid';
+  if (v <= 7) return 'good';
+  return 'great';
+}
+function tierLabel(t) { return {low:'Crítico',mid:'Em desenvolvimento',good:'Bom',great:'Excelente'}[t]; }
+
+// ══════════════════════════════════════════════════════════
+//  BUILD FORM
+// ══════════════════════════════════════════════════════════
+function buildForm() {
+  const c = document.getElementById('metrics-form');
+  c.innerHTML = METRICS.map(m => `
+    <div class="metric">
+      <div class="metric-header">
+        <div class="metric-title-block">
+          <div class="metric-label"><span class="metric-icon">${m.icon}</span>${m.label}</div>
+          <div class="metric-what">${m.what}</div>
+        </div>
+        <span class="metric-score good" id="score-${m.id}">5</span>
+      </div>
+      <input type="range" min="0" max="10" value="5" id="range-${m.id}" oninput="updateScore('${m.id}',this.value)" />
+      <div class="scale-labels"><span>0 — Péssimo</span><span>5</span><span>10 — Excelente</span></div>
+      <div class="score-description good" id="desc-${m.id}"></div>
+    </div>
+  `).join('');
+  METRICS.forEach(m => updateScore(m.id, 5));
+}
+
+function updateScore(id, v) {
+  v = parseInt(v);
+  const m = METRICS.find(x => x.id === id);
+  const el = document.getElementById('score-' + id);
+  const desc = document.getElementById('desc-' + id);
+  const tier = getTier(v);
+  el.textContent = v;
+  el.className = 'metric-score ' + (tier === 'low' ? 'low' : tier === 'mid' ? 'mid' : 'good');
+  desc.textContent = getScoreDesc(m, v);
+  desc.className = 'score-description ' + (tier === 'low' ? 'low' : tier === 'mid' ? 'mid' : 'good');
+  const pct = (v / 10) * 100;
+  document.getElementById('range-' + id).style.background =
+    `linear-gradient(to right, var(--green) 0%, var(--green) ${pct}%, var(--border) ${pct}%, var(--border) 100%)`;
+}
+
+// ══════════════════════════════════════════════════════════
+//  SUBMIT
+// ══════════════════════════════════════════════════════════
+function submitCheckin() {
+  const name = document.getElementById('patient-name').value.trim() || 'Paciente';
+  const scores = {};
+  METRICS.forEach(m => { scores[m.id] = parseInt(document.getElementById('range-' + m.id).value); });
+  const obs = {
+    positive: document.getElementById('obs-positive').value.trim(),
+    negative: document.getElementById('obs-negative').value.trim(),
+    message:  document.getElementById('obs-message').value.trim(),
+  };
+  const entry = { date: new Date().toISOString(), name, scores, obs };
+  const history = getHistory();
+  history.push(entry);
+  saveHistory(history);
+  showFeedback(entry, history);
+  showToast('Check-in salvo! ✅');
+}
+
+// ══════════════════════════════════════════════════════════
+//  FEEDBACK
+// ══════════════════════════════════════════════════════════
+function showFeedback(entry, history) {
+  const prev = history.length >= 2 ? history[history.length - 2] : null;
+  const avg = (Object.values(entry.scores).reduce((a,b)=>a+b,0) / METRICS.length).toFixed(1);
+  const criticals = METRICS.filter(m => getTier(entry.scores[m.id]) === 'low');
+
+  document.getElementById('feedback-title').textContent = `${entry.name}, aqui está sua análise da semana 🌱`;
+  document.getElementById('feedback-subtitle').textContent =
+    `Média geral: ${avg}/10${criticals.length ? ` · ${criticals.length} indicador(es) precisam de atenção.` : ' · Continue assim!'}`;
+
+  const container = document.getElementById('feedback-cards');
+  container.innerHTML = METRICS.map(m => {
+    const v = entry.scores[m.id];
+    const tier = getTier(v);
+    const tips = m.tips[tier];
+    const prevV = prev ? prev.scores[m.id] : null;
+    const delta = prevV !== null ? v - prevV : null;
+    const deltaHTML = delta !== null
+      ? `<span class="delta ${delta>0?'up':delta<0?'down':'same'}">${delta>0?'▲ +'+delta:delta<0?'▼ '+delta:'→ igual'}</span>`
+      : '';
+
+    const alertHTML = (tier === 'low' && tips.alert) ? `
+      <div class="alert-box">
+        🔔 <span>Converse com o Rogério sobre esse indicador — ele pode ajudar com estratégias específicas para o que você está vivendo agora.</span>
+      </div>` : '';
+
+    return `
+    <div class="feedback-card">
+      <div class="feedback-head">
+        <span class="left">${m.icon} ${m.label}</span>
+        <span style="display:flex;align-items:center;gap:.5rem;">
+          ${deltaHTML}
+          <span class="score-pill ${tier === 'great' ? 'great' : tier}">${v}/10 · ${tierLabel(tier)}</span>
+        </span>
+      </div>
+      <div class="feedback-body">
+        <div class="fb-label">Por que esse indicador importa</div>
+        <p>${tips.why}</p>
+        <div class="fb-label">Plano de ação para a próxima semana</div>
+        <ul style="padding-left:1.2rem;line-height:1.8">${tips.action.map(a=>`<li>${a}</li>`).join('')}</ul>
+        ${alertHTML}
+      </div>
+    </div>`;
+  }).join('');
+
+  // Obs resumo no feedback
+  const obs = entry.obs;
+  if (obs.positive || obs.negative || obs.message) {
+    container.innerHTML += `
+    <div class="card" style="margin-top:.5rem;border-left:4px solid var(--accent)">
+      <h2>📝 Suas observações da semana</h2>
+      ${obs.positive ? `<div class="fb-label" style="margin-top:.75rem">✅ Pontos positivos</div><p>${obs.positive}</p>` : ''}
+      ${obs.negative ? `<div class="fb-label" style="margin-top:.75rem">⚠️ Dificuldades</div><p>${obs.negative}</p>` : ''}
+      ${obs.message  ? `<div class="fb-label" style="margin-top:.75rem">💬 Mensagem para o Rogério</div><p>${obs.message}</p>` : ''}
+    </div>`;
+  }
+
+  document.getElementById('feedback-section').style.display = 'block';
+  document.getElementById('feedback-section').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+// ══════════════════════════════════════════════════════════
+//  PDF EXPORT
+// ══════════════════════════════════════════════════════════
+function exportPDF() {
+  window.print();
+}
+
+// ══════════════════════════════════════════════════════════
+//  EVOLUTION
+// ══════════════════════════════════════════════════════════
+let lineChart=null, radarChart=null, activeMetric=METRICS[0].id;
+
+function buildEvolution() {
+  const history = getHistory();
+  if (history.length < 2) {
+    document.getElementById('evolution-empty').style.display = 'block';
+    document.getElementById('evolution-content').style.display = 'none';
+    return;
+  }
+  document.getElementById('evolution-empty').style.display = 'none';
+  document.getElementById('evolution-content').style.display = 'block';
+
+  const last = history[history.length-1];
+  document.getElementById('overview-name').textContent = `${last.name} — ${formatDate(last.date)}`;
+
+  document.getElementById('summary-grid').innerHTML = METRICS.map(m => {
+    const v = last.scores[m.id];
+    const tier = getTier(v);
+    const color = {low:'#dc2626',mid:'#d97706',good:'#15803d',great:'#065f46'}[tier];
+    return `<div class="summary-item"><div class="s-icon">${m.icon}</div><div class="s-val" style="color:${color}">${v}</div><div class="s-label">${m.label}</div></div>`;
+  }).join('');
+
+  document.getElementById('chart-tabs').innerHTML = METRICS.map(m =>
+    `<button class="chart-tab-btn ${m.id===activeMetric?'active':''}" onclick="switchMetric('${m.id}')">${m.icon} ${m.label}</button>`
+  ).join('');
+
+  buildLineChart(history, activeMetric);
+  buildRadarChart(history);
+}
+
+function switchMetric(id) {
+  activeMetric = id;
+  document.querySelectorAll('.chart-tab-btn').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('onclick').includes(`'${id}'`));
+  });
+  buildLineChart(getHistory(), id);
+}
+
+function buildLineChart(history, metricId) {
+  const m = METRICS.find(x=>x.id===metricId);
+  if (lineChart) lineChart.destroy();
+  lineChart = new Chart(document.getElementById('lineChart').getContext('2d'), {
+    type:'line',
+    data: {
+      labels: history.map((e,i)=>`S${i+1} ${formatDateShort(e.date)}`),
+      datasets:[{
+        label: m.label, data: history.map(e=>e.scores[metricId]),
+        borderColor:'#15803d', backgroundColor:'rgba(34,197,94,.12)',
+        borderWidth:2.5, pointBackgroundColor:'#15803d', pointRadius:5,
+        fill:true, tension:0.35,
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{ y:{min:0,max:10,ticks:{stepSize:2},grid:{color:'#f1f5f9'}}, x:{grid:{display:false}} },
+      plugins:{ legend:{display:false}, tooltip:{callbacks:{label:ctx=>` ${ctx.parsed.y}/10 · ${tierLabel(getTier(ctx.parsed.y))}`}} }
+    }
+  });
+}
+
+function buildRadarChart(history) {
+  const last = history[history.length-1];
+  if (radarChart) radarChart.destroy();
+  radarChart = new Chart(document.getElementById('radarChart').getContext('2d'), {
+    type:'radar',
+    data:{
+      labels: METRICS.map(m=>m.icon+' '+m.label),
+      datasets:[{ label:'Última semana', data:METRICS.map(m=>last.scores[m.id]),
+        borderColor:'#15803d', backgroundColor:'rgba(34,197,94,.15)',
+        borderWidth:2, pointBackgroundColor:'#15803d', pointRadius:4 }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{r:{min:0,max:10,ticks:{stepSize:2,font:{size:10}},pointLabels:{font:{size:11}}}},
+      plugins:{legend:{display:false}}
+    }
+  });
+}
+
+// ══════════════════════════════════════════════════════════
+//  HISTORY
+// ══════════════════════════════════════════════════════════
+function buildHistory() {
+  const history = getHistory();
+  if (!history.length) {
+    document.getElementById('history-empty').style.display='block';
+    document.getElementById('history-content').style.display='none';
+    return;
+  }
+  document.getElementById('history-empty').style.display='none';
+  document.getElementById('history-content').style.display='block';
+
+  const table = document.getElementById('history-table');
+  table.innerHTML = `
+    <thead><tr>
+      <th>Semana</th><th>Data</th><th>Nome</th>
+      ${METRICS.map(m=>`<th title="${m.label}">${m.icon}</th>`).join('')}
+      <th>Média</th>
+    </tr></thead>
+    <tbody>${[...history].reverse().map((e,i)=>{
+      const avg = (Object.values(e.scores).reduce((a,b)=>a+b,0)/METRICS.length).toFixed(1);
+      const week = history.length-i;
+      return `<tr>
+        <td><strong>S${week}</strong></td>
+        <td>${formatDateShort(e.date)}</td>
+        <td>${e.name}</td>
+        ${METRICS.map(m=>`<td>${e.scores[m.id]}</td>`).join('')}
+        <td><strong>${avg}</strong></td>
+      </tr>`;
+    }).join('')}</tbody>`;
+}
+
+function clearHistory() {
+  if (confirm('Tem certeza? O histórico será apagado permanentemente.')) {
+    localStorage.removeItem(STORAGE_KEY);
+    buildHistory(); buildEvolution();
+    showToast('Histórico apagado.');
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+//  UTILS
+// ══════════════════════════════════════════════════════════
+function formatDate(iso) { return new Date(iso).toLocaleDateString('pt-BR',{day:'2-digit',month:'long',year:'numeric'}); }
+function formatDateShort(iso) { return new Date(iso).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}); }
+
+function showTab(tab, btn) {
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('visible'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+tab).classList.add('visible');
+  if (btn) btn.classList.add('active');
+  if (tab==='evolution') buildEvolution();
+  if (tab==='history') buildHistory();
+}
+
+function showToast(msg) {
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+// ══ INIT ══
+buildForm();
+const hist = getHistory();
+if (hist.length) document.getElementById('patient-name').value = hist[hist.length-1].name;
+</script>
+</body>
+</html>
